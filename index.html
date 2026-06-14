@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>山陀兒道路阻斷風險決策支援 Dashboard v2</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="assets/styles.css?v=3.17">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">RS</div>
+        <div>
+          <h1>山陀兒道路阻斷風險決策支援 Dashboard v2</h1>
+          <p>山陀兒颱風下，新北「新店-烏來-石碇-坪林」預警道路決策地圖</p>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" aria-label="分析模式">
+        <button class="mode-tab is-active" data-mode="south">山陀兒預警道路</button>
+        <button class="mode-tab" data-mode="taiwan">全臺總覽</button>
+        <button class="mode-tab" data-mode="realtime">即時雨量監測</button>
+      </nav>
+
+      <div class="event-chip">
+        <span>主題</span>
+        <strong>202418 山陀兒預警道路</strong>
+      </div>
+    </header>
+
+    <section class="summary-band" id="summary-band" aria-label="摘要指標">
+      <div class="metric-card">
+        <span class="metric-label" id="m-road-label">道路路段</span>
+        <strong id="m-road-count">-</strong>
+        <small id="m-road-note">-</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label" id="m-max-label">最高優先</span>
+        <strong id="m-max-score">-</strong>
+        <small id="m-max-note">篩選後最高優先分數</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label" id="m-alerts-label">告警</span>
+        <strong id="m-alerts">-</strong>
+        <small id="m-alerts-note">需優先巡查</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label" id="m-warnings-label">預警</span>
+        <strong id="m-warnings">-</strong>
+        <small id="m-warnings-note">加密監測</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label" id="m-rainfall-label">最大降雨</span>
+        <strong id="m-rainfall">-</strong>
+        <small id="m-rainfall-note">mm</small>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label" id="m-quality-label">資料可信度</span>
+        <strong id="m-quality">-</strong>
+        <small id="m-quality-note">-</small>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <aside class="left-panel">
+        <section class="panel-section">
+          <h2>分析設定</h2>
+          <label class="field-label" for="district-filter">AOI</label>
+          <select id="district-filter">
+            <option value="all">全部南側山區</option>
+            <option value="新店區">新店</option>
+            <option value="烏來區">烏來</option>
+            <option value="石碇區">石碇</option>
+            <option value="坪林區">坪林</option>
+          </select>
+
+          <label class="field-label" for="risk-filter">風險等級</label>
+          <select id="risk-filter">
+            <option value="all">全部道路</option>
+            <option value="high">只看告警以上</option>
+            <option value="moderate">只看預警以上</option>
+            <option value="low">只看觀察</option>
+          </select>
+
+          <div class="quick-filter" aria-label="快速篩選">
+            <button type="button" class="quick-filter-btn is-active" data-risk-preset="all">全部</button>
+            <button type="button" class="quick-filter-btn" data-risk-preset="moderate">預警+</button>
+            <button type="button" class="quick-filter-btn" data-risk-preset="high">告警+</button>
+          </div>
+        </section>
+
+        <section class="panel-section use-flow">
+          <h2>怎麼看這張圖</h2>
+          <ol>
+            <li>先看地圖上紅、橘、黃的道路。</li>
+            <li>點一條道路，右側出現處置建議。</li>
+            <li>要看細節時，再點開各區塊（▸）。</li>
+          </ol>
+        </section>
+
+        <section class="panel-section collapsible is-collapsed">
+          <h2 class="collapse-head" data-collapse>圖層<span class="chev">▾</span></h2>
+          <div class="collapse-body">
+            <p class="layer-hint">勾選以顯示／隱藏圖層；滑鼠移到項目可看說明。</p>
+            <label class="check-row" title="全臺縣市與行政區邊界"><input type="checkbox" data-layer="counties" checked><span>縣市界 / 行政邊界</span></label>
+            <label class="check-row" title="全臺道路風險線（v1 框架，非山陀兒事件重算）"><input type="checkbox" data-layer="taiwanRisk"><span>全臺道路風險線</span></label>
+            <label class="check-row" title="山陀兒事件累積雨量 IDW 平滑熱區面"><input type="checkbox" data-layer="rainHeat"><span>山陀兒降雨熱區</span></label>
+            <label class="check-row" title="山陀兒全臺有效雨量站點"><input type="checkbox" data-layer="krathonAllStations"><span>山陀兒全臺雨量站</span></label>
+            <label class="check-row" title="即時雨量站（需串接 CWA OpenData）"><input type="checkbox" data-layer="currentStations">即時雨量站</label>
+            <label class="check-row" title="即時雷達回波（需串接 CWA，非山陀兒歷史）"><input type="checkbox" data-layer="radarEcho">即時雷達回波圖</label>
+            <label class="check-row" title="新北南側逐路段風險線，依處置等級上色"><input type="checkbox" data-layer="southRoads" checked><span>預警道路線</span></label>
+            <label class="check-row" title="Top 5 優先巡查道路的地圖編號"><input type="checkbox" data-layer="topRoadLabels" checked><span>Top 5 巡查編號</span></label>
+            <label class="check-row" title="點選路段後顯示孤島／繞道／分流圖示"><input type="checkbox" data-layer="impactOverlay" checked><span>封路衝擊圖示（孤島/繞道/分流）</span></label>
+            <label class="check-row" title="路網對外聯絡出口；孤島判定的對外錨點"><input type="checkbox" data-layer="anchors"><span>對外聯絡出口（孤島判定錨點）</span></label>
+            <label class="check-row" title="新北南側 4 個山陀兒事件雨量站（IDW 輸入）"><input type="checkbox" data-layer="krathonStations" checked><span>新北山陀兒雨量站</span></label>
+            <label class="check-row" title="歷史道路災害／封路點位"><input type="checkbox" data-layer="history" checked><span>歷史道路災害點</span></label>
+            <label class="check-row" title="醫院、消防、警察、學校等關鍵設施"><input type="checkbox" data-layer="facilities">醫院/消防/警察/學校</label>
+            <label class="check-row" title="避難收容處所"><input type="checkbox" data-layer="shelters">避難收容處所</label>
+          </div>
+        </section>
+
+        <section class="panel-section collapsible is-collapsed" id="realtime-section">
+          <h2 class="collapse-head" data-collapse>即時雨量 / 雷達 / 雲圖（進階）<span class="chev">▾</span></h2>
+          <div class="collapse-body api-box">
+            <label class="field-label" for="cwa-api-key">CWA API 授權碼</label>
+            <input id="cwa-api-key" class="api-input" type="password" autocomplete="off" placeholder="貼上氣象署 OpenData 授權碼">
+            <button id="cwa-update-btn" class="api-button" type="button">更新即時雨量</button>
+            <button id="radar-play-btn" class="api-button api-button-secondary" type="button">播放即時雷達</button>
+            <button id="krathon-cloud-play-btn" class="api-button api-button-secondary" type="button">播放山陀兒雲圖</button>
+            <p id="cwa-api-status" class="api-status">未連線；目前使用本機雨量快照。</p>
+            <p id="radar-status" class="api-status">雷達圖層可播放 CWA 南區近 2 小時回波；不是山陀兒歷史雷達。</p>
+            <p id="krathon-cloud-status" class="api-status">山陀兒歷史雲圖：2024-09-29 09:00 至 2024-10-04 06:00，每 1 小時。</p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="map-column">
+        <div class="map-toolbar">
+          <div>
+            <strong id="map-title">山陀兒預警道路</strong>
+            <span id="map-subtitle">新店-烏來-石碇-坪林：點道路看預警原因與處置建議</span>
+          </div>
+          <div class="legend" aria-label="圖例">
+            <span><i class="lv extreme"></i>建議封路</span>
+            <span><i class="lv high"></i>告警</span>
+            <span><i class="lv moderate"></i>預警</span>
+            <span><i class="lv low"></i>觀察/一般</span>
+          </div>
+        </div>
+        <div class="map-stage">
+          <div id="map" class="map"></div>
+          <div class="map-help">
+            <strong>判讀方式</strong>
+            <span>線段顏色代表道路處置等級；圓點代表雨量站、災點或防災設施。</span>
+          </div>
+          <div id="krathon-cloud-panel" class="cloud-panel" hidden>
+            <div class="cloud-panel-head">
+              <div>
+                <strong>山陀兒歷史雲圖</strong>
+                <span id="krathon-cloud-counter">-</span>
+              </div>
+              <button id="krathon-cloud-close" class="cloud-close" type="button">關閉</button>
+            </div>
+            <div class="cloud-frame">
+              <img id="krathon-cloud-image" alt="山陀兒颱風歷史紅外線雲圖">
+            </div>
+            <div class="cloud-meta">
+              <span>台灣時間</span><strong id="krathon-cloud-local-time">-</strong>
+              <span>影像時間</span><strong id="krathon-cloud-utc-time">-</strong>
+            </div>
+            <input id="krathon-cloud-slider" class="cloud-slider" type="range" min="0" max="0" step="1" value="0" aria-label="山陀兒歷史雲圖時間軸">
+            <div class="cloud-controls">
+              <button id="krathon-cloud-prev" type="button">上一張</button>
+              <button id="krathon-cloud-next" type="button">下一張</button>
+            </div>
+            <p class="cloud-note">RAMMB/CIRA Enhanced IR 4 km Mercator；用於檢核山陀兒雲系演變，不直接參與道路風險分數。</p>
+          </div>
+          <div class="map-legend-card collapsible is-collapsed" aria-label="完整圖例">
+            <h2 class="collapse-head" data-collapse>圖例說明<span class="chev">▾</span></h2>
+            <div class="collapse-body">
+            <div class="legend-group">
+              <strong>道路線段</strong>
+              <span><i class="line-sample closure"></i>建議封路：危害很高，需管制</span>
+              <span><i class="line-sample alert"></i>告警：優先巡查與警戒</span>
+              <span><i class="line-sample warning"></i>預警：加密監測</span>
+              <span><i class="line-sample watch"></i>觀察/一般道路：維持注意</span>
+            </div>
+            <div class="legend-group">
+              <strong>地圖點位</strong>
+              <span><i class="icon-sample rain"></i>雨量站：水滴越大，累積雨量越大</span>
+              <span><i class="rain-grid-sample"></i>山陀兒降雨熱區：平滑 IDW 絕對雨量面，顏色對應下方 mm 色階</span>
+              <span><i class="radar-sample"></i>即時雷達回波圖：目前天氣系統，非山陀兒歷史事件</span>
+              <span><i class="cloud-sample"></i>山陀兒歷史雲圖：逐 1 小時播放，時間與事件雨量窗對齊</span>
+              <span><i class="icon-sample history"></i>歷史道路災害點</span>
+              <span><i class="icon-sample facility"></i>醫院/消防/警察/學校</span>
+              <span><i class="icon-sample shelter"></i>避難收容處所</span>
+              <span><i class="rank-sample">1</i>Top 5 優先巡查道路</span>
+            </div>
+            <div class="legend-group">
+              <strong>封路衝擊（點選告警路段）</strong>
+              <span><i class="impact-sample closed"></i>擬封閉路段</span>
+              <span><i class="impact-sample islanded"></i>封後失聯道路</span>
+              <span><i class="impact-sample island-pt"></i>潛在孤島村里（標設籍人口）</span>
+              <span><i class="impact-sample detour"></i>建議繞道路徑</span>
+              <span><i class="impact-sample divert"></i>建議分流點</span>
+              <span><i class="anchor-sample">↗</i>對外聯絡出口（判定孤島用的對外錨點）</span>
+            </div>
+            <div class="legend-group rain-scale">
+              <strong>累積雨量色階 mm</strong>
+              <div class="rain-scale-bar" aria-hidden="true"></div>
+              <div class="rain-scale-labels"><span>0</span><span>100</span><span>300</span><span>600</span><span>1000</span><span>1500+</span></div>
+            </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="right-panel">
+        <section class="top20-panel">
+          <div class="panel-heading">
+            <div>
+              <h2 id="table-title">優先處置道路 Top 20</h2>
+              <p id="table-subtitle">點選列可定位到路段並更新決策面板</p>
+            </div>
+            <a class="download-link" href="data/top20_priority_roads.csv" download>CSV</a>
+          </div>
+          <div class="table-wrap">
+            <table id="priority-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="decision-panel" id="decision-panel">
+          <h2>路段決策</h2>
+          <div id="decision-empty" class="empty-state">
+            請在地圖或 Top 20 表格選擇一條道路。
+          </div>
+          <div id="decision-content" hidden></div>
+        </section>
+
+        <section class="method-panel collapsible is-collapsed method-wrap">
+          <h2 class="collapse-head" data-collapse>方法、門檻與資料說明<span class="chev">▾</span></h2>
+          <div class="collapse-body">
+            <div class="method-panel">
+              <h3>方法與門檻</h3>
+              <div class="calc-flow">
+                <div><strong>1</strong><span>雨量推估到道路</span></div>
+                <div><strong>2</strong><span>疊合坡度/地質/歷史災害</span></div>
+                <div><strong>3</strong><span>估算交通與人員影響</span></div>
+                <div><strong>4</strong><span>輸出預警/告警/封路建議</span></div>
+              </div>
+              <div class="threshold-grid">
+                <div><strong>建議封路</strong><span>危害可能性 ≥ 88，或危害可能性 ≥ 80 且處置優先度 ≥ 70</span></div>
+                <div><strong>告警</strong><span>危害可能性 ≥ 70，或處置優先度 ≥ 65</span></div>
+                <div><strong>預警</strong><span>危害可能性 ≥ 55，或處置優先度 ≥ 50</span></div>
+                <div><strong>觀察</strong><span>未達上述門檻</span></div>
+              </div>
+            </div>
+            <div class="method-panel">
+              <h3>資料品質</h3>
+              <div class="quality-grid">
+                <div><strong id="q-rain-method">IDW</strong><span>雨量推估方法</span></div>
+                <div><strong id="q-stations">4</strong><span>新北山陀兒雨量站</span></div>
+                <div><strong id="q-distance">-</strong><span>平均最近站距離</span></div>
+                <div><strong>DEM 20m</strong><span>坡度資料解析度</span></div>
+              </div>
+              <p class="quality-note">交通量不足的路段以道路等級 proxy 估算；travel time 目前是 baseline proxy，尚非正式替代路線。</p>
+            </div>
+            <div class="method-panel">
+              <h3>計算過程</h3>
+              <div class="formula-list">
+                <div>
+                  <strong>雨量分數</strong>
+                  <span>0.65 × 山陀兒累積雨量 + 0.35 × 最大 1 小時雨量</span>
+                </div>
+                <div>
+                  <strong>危害可能性</strong>
+                  <span>0.35 × 雨量 + 0.25 × 坡度 + 0.25 × 地質 + 0.15 × 歷史災害</span>
+                </div>
+                <div>
+                  <strong>影響程度</strong>
+                  <span>0.40 × 交通量 + 0.25 × 人口 + 0.20 × 關鍵設施 + 0.15 × 行車時間</span>
+                </div>
+                <div>
+                  <strong>處置優先度</strong>
+                  <span>危害可能性與影響程度的幾何平均：sqrt(危害 × 影響)</span>
+                </div>
+              </div>
+              <p class="quality-note">雨量內插已比較 IDW／Ordinary Kriging／Random Forest（全臺 130 站留一交叉驗證，Kriging RMSE 最低、R² 0.75）；新北南側 AOI 僅 4 站，操作上採 IDW。</p>
+            </div>
+            <div class="method-panel">
+              <h3>Gemini 決策建議</h3>
+              <p id="gemini-note">目前 UI 先輸出結構化決策摘要；Gemini SDK 應讀取已計算的 Top 20 與分數，不重新計算風險。</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="data/data_bundle.js?v=3.4"></script>
+  <script src="assets/app.js?v=3.16"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "event": "202418 KRATHON",
+  "target": "accumulated_rainfall_mm",
+  "n_stations": 130,
+  "validation": "leave-one-out cross-validation (LOOCV)",
+  "scope_note": "全臺 130 站方法學比較；AOI 僅 4 站故操作上採 IDW。",
+  "methods": {
+    "IDW": {
+      "rmse": 161.2,
+      "mae": 76.5,
+      "r2": 0.662,
+      "note": "反距離加權 power=2"
+    },
+    "Ordinary Kriging": {
+      "rmse": 139.9,
+      "mae": 62.8,
+      "r2": 0.745,
+      "variogram": "exponential",
+      "nugget": 0.0,
+      "sill": 539672.1,
+      "range_km": 568.2,
+      "range_note": "range 遠超站間最大距離(約342km)與全島尺度，且變異圖在近線性區；表示雨量場受區域趨勢主導，此 range 非真實空間相關長度，不應解讀為相關長度。後續建議 Universal/Regression Kriging 明確建模趨勢。"
+    },
+    "Random Forest": {
+      "rmse": 162.0,
+      "mae": 66.1,
+      "r2": 0.658,
+      "n_estimators": 300,
+      "features": "lon, lat, elevation"
+    }
+  },
+  "best_by_rmse": "Ordinary Kriging",
+  "caveats": [
+    "Kriging 最佳(較 IDW 降約 13% RMSE)；雨量受南/東強區域趨勢主導，故其 range 非真實空間相關長度。",
+    "Random Forest 僅用座標時近似 IDW(無平滑先驗、不能外推、面呈塊狀)；本 LOOCV 已含高程協變數。",
+    "比較在全臺 130 站層級進行；AOI 僅 4 站，操作上採 IDW(穩健、免擬合變異圖)。"
+  ]
+}

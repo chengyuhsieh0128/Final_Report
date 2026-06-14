@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets — 個人 CWA API 授權碼，切勿上傳公開 repo
+CWA__VPI.txt
+*VPI*.txt
